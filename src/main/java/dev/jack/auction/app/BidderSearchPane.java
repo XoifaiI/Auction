@@ -15,6 +15,7 @@ import javafx.scene.control.ListCell;
 import javafx.scene.control.ListView;
 import javafx.scene.control.TextField;
 import javafx.scene.input.KeyCode;
+import javafx.scene.input.MouseButton;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
@@ -53,14 +54,9 @@ final class BidderSearchPane {
         var sortRow = new HBox(8, order, clear);
         HBox.setHgrow(order, Priority.ALWAYS);
 
-        results.setCellFactory(_ -> new ListCell<>() {
-            @Override
-            protected void updateItem(Bidder bidder, boolean empty) {
-                super.updateItem(bidder, empty);
-                setText(empty || bidder == null ? null : describe(bidder));
-            }
-        });
-        results.setOnMouseClicked(_ -> openSelected(window));
+        // As on the lot tab, the cell takes the click, so a click below the last result opens
+        // nothing.
+        results.setCellFactory(_ -> new BidderCell(window));
         results.setOnKeyPressed(event -> {
             if (event.getCode() == KeyCode.ENTER) {
                 openSelected(window);
@@ -125,6 +121,25 @@ final class BidderSearchPane {
                         case NAME -> "Sort: name";
                         case ADDRESS -> "Sort: address";
                     });
+        }
+    }
+
+    /// A bidder in the results. A left click opens them.
+    private static final class BidderCell extends ListCell<Bidder> {
+
+        BidderCell(MainWindow window) {
+            setOnMouseClicked(event -> {
+                var bidder = getItem();
+                if (bidder != null && !isEmpty() && event.getButton() == MouseButton.PRIMARY) {
+                    window.openBidder(bidder.id());
+                }
+            });
+        }
+
+        @Override
+        protected void updateItem(Bidder bidder, boolean empty) {
+            super.updateItem(bidder, empty);
+            setText(empty || bidder == null ? null : describe(bidder));
         }
     }
 }

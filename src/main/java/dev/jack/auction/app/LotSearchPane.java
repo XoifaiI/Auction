@@ -17,6 +17,7 @@ import javafx.scene.control.ListCell;
 import javafx.scene.control.ListView;
 import javafx.scene.control.TextField;
 import javafx.scene.input.KeyCode;
+import javafx.scene.input.MouseButton;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
@@ -51,16 +52,10 @@ final class LotSearchPane {
         var sortRow = new HBox(8, order, clear);
         HBox.setHgrow(order, Priority.ALWAYS);
 
-        results.setCellFactory(_ -> new ListCell<>() {
-            @Override
-            protected void updateItem(Lot lot, boolean empty) {
-                super.updateItem(lot, empty);
-                setText(empty || lot == null ? null : describe(lot));
-            }
-        });
         // Open on click or Enter rather than on selection, so arrowing through the list doesn't
-        // fill the history.
-        results.setOnMouseClicked(_ -> openSelected(window));
+        // fill the history. The cell takes the click, so a click below the last result opens
+        // nothing.
+        results.setCellFactory(_ -> new LotCell(window));
         results.setOnKeyPressed(event -> {
             if (event.getCode() == KeyCode.ENTER) {
                 openSelected(window);
@@ -159,6 +154,25 @@ final class LotSearchPane {
                         case GUIDE_PRICE_LOWEST_FIRST -> "Sort: guide price, lowest first";
                         case GUIDE_PRICE_HIGHEST_FIRST -> "Sort: guide price, highest first";
                     });
+        }
+    }
+
+    /// A lot in the results. A left click opens it.
+    private static final class LotCell extends ListCell<Lot> {
+
+        LotCell(MainWindow window) {
+            setOnMouseClicked(event -> {
+                var lot = getItem();
+                if (lot != null && !isEmpty() && event.getButton() == MouseButton.PRIMARY) {
+                    window.openLot(lot.id());
+                }
+            });
+        }
+
+        @Override
+        protected void updateItem(Lot lot, boolean empty) {
+            super.updateItem(lot, empty);
+            setText(empty || lot == null ? null : describe(lot));
         }
     }
 }

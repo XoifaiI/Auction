@@ -167,7 +167,7 @@ final class LotScreen {
                 withdraw.setOnAction(_ -> {
                     var bid = getItem();
                     if (bid != null && window.confirm("Withdraw the bid of " + Formats.price(bid.pence()) + "?")) {
-                        report(auction.withdrawBid(bid), lot, window, message);
+                        report(auction.withdrawBid(bid.id()), lot, window, message);
                     }
                 });
                 setContextMenu(new ContextMenu(withdraw));

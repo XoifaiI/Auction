@@ -10,18 +10,21 @@ import java.util.Optional;
 
 /// The auction itself: lots, bidders, and the rules for bidding, selling and withdrawing.
 ///
-/// Lots and bidders are kept in hash tables by id, so opening one or following a bid to one is a
-/// lookup, not a search. Nothing is removed: a withdrawn lot stays so it still shows in bidders'
-/// histories.
+/// Lots, bidders and bids are kept in hash tables by id, so opening one or following a bid to one
+/// is a lookup, not a search. A withdrawn lot stays so it still shows in bidders' histories. A
+/// withdrawn bid is removed.
 ///
-/// Every bid is in two lists, its lot's and its bidder's, and placeBid and withdrawBid always
-/// update both. Each change makes all its checks before writing anything, so a refusal leaves
-/// nothing half done. It all runs on the JavaFX thread, so nothing needs locking.
+/// Every bid is in its lot's list and its bidder's list, which keep the order the screens show.
+/// The bid table is an index over those lists. Only this class writes any of the three, and
+/// placeBid, withdrawBid and restoreBid always update all of them together. Each change makes all
+/// its checks before writing anything, so a refusal leaves nothing half done. It all runs on the
+/// JavaFX thread, so nothing needs locking.
 public final class Auction {
 
     private final Clock clock;
     private final IntHashTable<Lot> lots = new IntHashTable<>();
     private final IntHashTable<Bidder> bidders = new IntHashTable<>();
+    private final IntHashTable<Bid> bids = new IntHashTable<>();
     private int nextLotId = 1;
     private int nextBidderId = 1;
     private int nextBidId = 1;
@@ -73,6 +76,7 @@ public final class Auction {
         nextBidId += 1;
         lot.addBid(bid);
         bidder.addBid(bid);
+        bids.put(bid.id().value(), bid);
         return new Outcome.Applied();
     }
 
@@ -85,7 +89,10 @@ public final class Auction {
         return outcome(lot(id).withdraw());
     }
 
-    public Outcome withdrawBid(Bid bid) {
+    public Outcome withdrawBid(BidId id) {
+        var bid = bids.find(id.value())
+                .orElseThrow(() ->
+                        new IllegalArgumentException("no bid has id " + id.value() + ", it may already be withdrawn"));
         var lot = lot(bid.lot());
         var bidder = bidder(bid.bidder());
         var closed = lot.refusalWhileClosed();
@@ -93,14 +100,16 @@ public final class Auction {
             return new Outcome.Refused(closed.orElseThrow());
         }
 
-        if (!lot.removeBid(bid.id())) {
-            throw new IllegalArgumentException("bid " + bid.id().value() + " is not on lot "
-                    + bid.lot().value() + ", it may already be withdrawn");
+        // The table had the bid, so both lists must too. If one doesn't, they've drifted apart.
+        if (!lot.removeBid(id)) {
+            throw new IllegalStateException("bid " + id.value() + " is in the bid table but not on lot "
+                    + bid.lot().value());
         }
-        if (!bidder.removeBid(bid.id())) {
-            throw new IllegalStateException("bid " + bid.id().value() + " was on lot "
+        if (!bidder.removeBid(id)) {
+            throw new IllegalStateException("bid " + id.value() + " was on lot "
                     + bid.lot().value() + " but not in bidder " + bid.bidder().value() + "'s list");
         }
+        bids.remove(id.value());
         return new Outcome.Applied();
     }
 
@@ -165,6 +174,9 @@ public final class Auction {
 
     /// Bids have to come back in the order they were accepted.
     Optional<String> restoreBid(Bid bid) {
+        if (bids.find(bid.id().value()).isPresent()) {
+            return Optional.of("bid " + bid.id().value() + " appears twice");
+        }
         var lot = lot(bid.lot());
         var bidder = bidders.find(bid.bidder().value());
         if (bidder.isEmpty()) {
@@ -179,6 +191,7 @@ public final class Auction {
 
         lot.addBid(bid);
         bidder.orElseThrow().addBid(bid);
+        bids.put(bid.id().value(), bid);
         nextBidId = Math.max(nextBidId, bid.id().value() + 1);
         return Optional.empty();
     }

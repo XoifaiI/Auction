@@ -10,8 +10,9 @@ import org.jspecify.annotations.Nullable;
 /// If a key's slot is taken it goes in the next free one, and lookups follow the same path. The
 /// table doubles before it's half full, which keeps lookups to a slot or two on average (Knuth vol.
 /// 3, 6.4). Fibonacci hashing spreads ids handed out in order so evenly that they hardly ever
-/// collide. Nothing is ever removed, so there are no deletion markers. An empty slot is a null
-/// value, so any int can be a key, including 0.
+/// collide. Removing a key shifts the entries after it back over the gap (Knuth's Algorithm R), so
+/// there are no deletion markers. An empty slot is a null value, so any int can be a key,
+/// including 0.
 public final class IntHashTable<V> implements Iterable<V> {
 
     /// 2^32 divided by the golden ratio, Knuth's multiplier for Fibonacci hashing.
@@ -35,30 +36,48 @@ public final class IntHashTable<V> implements Iterable<V> {
             grow();
         }
 
-        var slot = slotFor(key);
-        while (values[slot] != null) {
-            if (keys[slot] == key) {
-                values[slot] = value;
-                return;
-            }
-            slot = nextSlot(slot);
+        var slot = slotOf(key);
+        if (values[slot] == null) {
+            size += 1;
         }
-
         keys[slot] = key;
         values[slot] = value;
-        size += 1;
     }
 
     public Optional<V> find(int key) {
-        var slot = slotFor(key);
-        while (values[slot] != null) {
-            if (keys[slot] == key) {
-                return Optional.of(valueAt(slot));
-            }
-            slot = nextSlot(slot);
+        var slot = slotOf(key);
+        if (values[slot] == null) {
+            return Optional.empty();
         }
 
-        return Optional.empty();
+        return Optional.of(valueAt(slot));
+    }
+
+    /// Does nothing if the key isn't there.
+    public void remove(int key) {
+        var hole = slotOf(key);
+        if (values[hole] == null) {
+            return;
+        }
+
+        values[hole] = null;
+        size -= 1;
+
+        // find stops at the first empty slot, so the hole would hide any entry further along whose
+        // search started at or before it. Each one moves back into the hole, leaving a new hole
+        // where it was.
+        var next = nextSlot(hole);
+        while (values[next] != null) {
+            var home = slotFor(keys[next]);
+            var searchPassesHole = distance(home, next) >= distance(hole, next);
+            if (searchPassesHole) {
+                keys[hole] = keys[next];
+                values[hole] = values[next];
+                values[next] = null;
+                hole = next;
+            }
+            next = nextSlot(next);
+        }
     }
 
     @Override
@@ -84,6 +103,15 @@ public final class IntHashTable<V> implements Iterable<V> {
         };
     }
 
+    /// The slot holding the key, or the empty slot where its search ends if it isn't stored.
+    private int slotOf(int key) {
+        var slot = slotFor(key);
+        while (values[slot] != null && keys[slot] != key) {
+            slot = nextSlot(slot);
+        }
+        return slot;
+    }
+
     private int slotFor(int key) {
         // The multiply is meant to overflow. The slot is the top bits of the 32-bit result.
         return (key * GOLDEN_RATIO_MULTIPLIER) >>> (32 - bits);
@@ -92,6 +120,11 @@ public final class IntHashTable<V> implements Iterable<V> {
     private int nextSlot(int slot) {
         // Capacity is a power of two, so the mask wraps the last slot back to 0.
         return (slot + 1) & (keys.length - 1);
+    }
+
+    /// Steps forward from one slot to another, wrapping past the last slot.
+    private int distance(int from, int to) {
+        return (to - from) & (keys.length - 1);
     }
 
     private int firstFilledFrom(int slot) {

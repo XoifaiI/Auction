@@ -1,7 +1,6 @@
 package dev.jack.auction;
 
 import dev.jack.structures.DynamicArray;
-import dev.jack.structures.IntHashTable;
 import java.io.BufferedInputStream;
 import java.io.BufferedOutputStream;
 import java.io.DataInputStream;
@@ -167,10 +166,9 @@ public final class SaveFile {
             check(auction.restoreBidder(id, new Contact(name, address, phone, email)));
         }
 
-        var bidIds = new IntHashTable<BidId>();
         var lotCount = readCount(in, "lots");
         for (int i = 0; i < lotCount; i++) {
-            readLot(in, auction, bidIds);
+            readLot(in, auction);
         }
 
         if (in.read() != -1) {
@@ -179,9 +177,7 @@ public final class SaveFile {
         return auction;
     }
 
-    /// bidIds holds every bid id read so far, since an id can only be used once in the whole
-    /// auction.
-    private static void readLot(DataInputStream in, Auction auction, IntHashTable<BidId> bidIds) throws IOException {
+    private static void readLot(DataInputStream in, Auction auction) throws IOException {
         var id = new LotId(readId(in, "lot"));
         var title = in.readUTF();
         var description = in.readUTF();
@@ -195,11 +191,6 @@ public final class SaveFile {
         var bidCount = readCount(in, "bids on lot " + id.value());
         for (int i = 0; i < bidCount; i++) {
             var bidId = new BidId(readId(in, "bid"));
-            if (bidIds.find(bidId.value()).isPresent()) {
-                throw new DamagedFileException("bid " + bidId.value() + " appears twice");
-            }
-            bidIds.put(bidId.value(), bidId);
-
             var bidder = new BidderId(readId(in, "bidder"));
             var pence = in.readLong();
             if (pence < Bid.MIN_PENCE) {

@@ -10,6 +10,7 @@ import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.ListCell;
 import javafx.scene.control.ListView;
+import javafx.scene.input.MouseButton;
 import javafx.scene.layout.VBox;
 
 /// Shows a bidder's contact details and every bid they've made, oldest first, with winning bids
@@ -64,9 +65,9 @@ final class BidderScreen {
 
         BidCell(Auction auction, MainWindow window) {
             this.auction = auction;
-            setOnMouseClicked(_ -> {
+            setOnMouseClicked(event -> {
                 var bid = getItem();
-                if (bid != null && !isEmpty()) {
+                if (bid != null && !isEmpty() && event.getButton() == MouseButton.PRIMARY) {
                     window.openLot(bid.lot());
                 }
             });
