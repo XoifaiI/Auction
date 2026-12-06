@@ -1,0 +1,70 @@
+/* Dark theme: a 30,30,30 window with 45,45,45 controls.
+   Modena (the default JavaFX theme) works its colours out from -fx-base and -fx-background, so
+   setting those two covers every control, popup and scroll bar. The rest flattens the buttons
+   and adds the app's own classes. */
+
+.root {
+    -fx-base: rgb(45, 45, 45);
+    -fx-background: rgb(30, 30, 30);
+    -fx-control-inner-background: rgb(37, 37, 37);
+    -fx-accent: rgb(38, 79, 120);
+    -fx-focus-color: rgb(86, 156, 214);
+    -fx-faint-focus-color: transparent;
+    -fx-font-size: 13px;
+}
+
+/* Modena darkens prompt text from the field colour, which makes it invisible on a dark field. */
+.text-input {
+    -fx-prompt-text-fill: rgb(140, 140, 140);
+}
+
+/* A slightly lighter edge, since 45 on 30 barely stands out from the window on its own. */
+.button {
+    -fx-background-color: rgb(70, 70, 70), rgb(45, 45, 45);
+    -fx-background-insets: 0, 1;
+    -fx-background-radius: 4, 3;
+    -fx-text-fill: rgb(230, 230, 230);
+    -fx-padding: 6 14;
+}
+
+.button:focused {
+    -fx-background-color: -fx-focus-color, rgb(45, 45, 45);
+}
+
+.button:hover {
+    -fx-background-color: rgb(85, 85, 85), rgb(58, 58, 58);
+}
+
+.button:pressed {
+    -fx-background-color: rgb(70, 70, 70), rgb(38, 38, 38);
+}
+
+/* Winning bids. The row also says "Winning", so it doesn't rely on colour alone. */
+.list-cell:winning {
+    -fx-background-color: rgb(58, 50, 28);
+    -fx-text-fill: rgb(242, 201, 76);
+    -fx-font-weight: bold;
+}
+
+.list-cell:winning:selected {
+    -fx-background-color: -fx-accent;
+    -fx-text-fill: white;
+}
+
+.heading {
+    -fx-font-size: 20px;
+    -fx-font-weight: bold;
+}
+
+.section {
+    -fx-font-size: 15px;
+    -fx-font-weight: bold;
+}
+
+.muted {
+    -fx-text-fill: rgb(166, 166, 166);
+}
+
+.error {
+    -fx-text-fill: rgb(242, 139, 130);
+}
